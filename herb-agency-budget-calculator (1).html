@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Herb Agency — Ad Spend Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1a1c1a;
+    --surface: #222422;
+    --surface2: #2a2d2a;
+    --border: #333633;
+    --accent: #c8f135;
+    --accent-dim: rgba(200,241,53,0.12);
+    --accent-mid: rgba(200,241,53,0.25);
+    --text: #f0f2ec;
+    --text-muted: #8a9088;
+    --text-dim: #5a5e58;
+    --red: #ff5c5c;
+    --green: #c8f135;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 0 32px; position: relative; z-index: 1; }
+
+  /* ── Tooltip ── */
+  .tip-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: default;
+  }
+
+  .tip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--text-dim);
+    color: var(--text-dim);
+    font-size: 9px;
+    font-weight: 700;
+    font-style: normal;
+    flex-shrink: 0;
+    transition: border-color 0.15s, color 0.15s;
+    line-height: 1;
+  }
+
+  .tip-wrap:hover .tip-icon {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .tip-bubble {
+    position: fixed;
+    width: 220px;
+    background: #1e211e;
+    border: 1px solid #444744;
+    border-radius: 8px;
+    padding: 11px 13px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--text-muted);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 9999;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.55);
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .tip-bubble.visible { opacity: 1; }
+
+  .tip-bubble::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: #444744;
+  }
+
+  .tip-title {
+    display: block;
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 11px;
+    letter-spacing: 0.3px;
+    margin-bottom: 5px;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 28px 0 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo-mark { display: flex; align-items: center; gap: 12px; }
+
+  .logo-box {
+    width: 46px; height: 46px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px; color: #1a1c1a;
+  }
+
+  .logo-text { display: flex; flex-direction: column; }
+  .logo-name { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--text); letter-spacing: 0.5px; }
+  .logo-sub { font-size: 10px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
+  .header-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); }
+
+  /* ── Hero ── */
+  .hero { padding: 52px 0 40px; border-bottom: 1px solid var(--border); }
+
+  .hero-tag {
+    display: inline-block;
+    background: var(--accent-dim); border: 1px solid var(--accent-mid);
+    color: var(--accent); font-size: 10px; letter-spacing: 2.5px;
+    text-transform: uppercase; padding: 5px 12px; border-radius: 3px; margin-bottom: 20px;
+  }
+
+  .hero h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(32px, 4vw, 52px); font-weight: 400; line-height: 1.1;
+    color: var(--text); margin-bottom: 12px;
+  }
+
+  .hero h1 em { color: var(--accent); font-style: italic; }
+  .hero p { color: var(--text-muted); font-size: 15px; max-width: 580px; line-height: 1.65; }
+
+  /* ── Inputs ── */
+  .inputs-panel { padding: 40px 0 36px; border-bottom: 1px solid var(--border); }
+
+  .section-label {
+    font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 24px;
+  }
+
+  .inputs-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px; margin-bottom: 24px;
+  }
+
+  .input-field {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .input-field:hover { border-color: #444744; }
+  .input-field:focus-within { border-color: var(--accent); background: var(--surface2); }
+
+  .input-field label {
+    display: block; font-size: 10px; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;
+  }
+
+  .input-wrap { display: flex; align-items: center; gap: 6px; }
+  .input-prefix { color: var(--accent); font-weight: 600; font-size: 16px; }
+
+  .input-field input {
+    background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 20px; font-weight: 600; width: 100%; min-width: 0;
+  }
+
+  .input-field input::placeholder { color: var(--text-dim); }
+
+  .service-toggle { display: flex; gap: 10px; }
+
+  .toggle-btn {
+    flex: 1; padding: 14px 20px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text-muted); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.2s; text-align: left;
+  }
+
+  .toggle-btn:hover { border-color: #444744; color: var(--text); }
+  .toggle-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+  .toggle-btn .t-name { font-weight: 600; font-size: 14px; }
+  .toggle-btn .t-fee { font-size: 11px; opacity: 0.7; margin-top: 2px; }
+
+  /* ── Scenario Cards ── */
+  .scenario-band { padding: 36px 0; border-bottom: 1px solid var(--border); }
+
+  .band-header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 24px; }
+  .band-header .section-label { margin-bottom: 0; }
+  .spend-highlight { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--accent); }
+
+  .scenarios-row { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 12px; }
+
+  .scenario-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 22px 22px 20px;
+    transition: all 0.2s; position: relative; overflow: visible;
+  }
+
+  .scenario-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 2px; background: transparent; transition: background 0.2s;
+    border-radius: 10px 10px 0 0;
+  }
+
+  .scenario-card.center { border-color: var(--accent); background: var(--surface2); }
+  .scenario-card.center::before { background: var(--accent); }
+
+  .card-badge {
+    display: inline-block; font-size: 9px; letter-spacing: 2px;
+    text-transform: uppercase; padding: 3px 8px; border-radius: 3px;
+    margin-bottom: 14px; font-weight: 500;
+  }
+
+  .center .card-badge { background: var(--accent); color: #1a1c1a; }
+  .side .card-badge { background: var(--accent-dim); color: var(--text-muted); border: 1px solid var(--border); }
+
+  .card-spend { font-family: 'DM Serif Display', serif; font-size: 30px; color: var(--text); margin-bottom: 4px; }
+  .center .card-spend { color: var(--accent); font-size: 36px; }
+  .card-sub { font-size: 11px; color: var(--text-dim); margin-bottom: 18px; }
+
+  .card-divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  .metric-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; gap: 8px;
+  }
+
+  .metric-row:last-child { margin-bottom: 0; }
+  .metric-label { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .metric-value { font-size: 14px; font-weight: 600; color: var(--text); flex-shrink: 0; }
+  .metric-value.green { color: var(--accent); }
+  .metric-value.muted { color: var(--text-muted); font-weight: 400; }
+
+  /* ── Table ── */
+  .table-section { padding: 36px 0 60px; }
+  .table-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+
+  thead th {
+    background: var(--surface2); padding: 12px 14px; text-align: right;
+    font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--text-muted); font-weight: 500; border-bottom: 1px solid var(--border);
+    white-space: nowrap; vertical-align: middle;
+  }
+
+  thead th:first-child { text-align: left; }
+  thead th.accent-col { color: var(--accent); }
+  thead th .tip-wrap { justify-content: flex-end; }
+  thead th:first-child .tip-wrap { justify-content: flex-start; }
+
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface); }
+  tbody tr.highlight-row { background: var(--accent-dim); }
+  tbody tr.highlight-row:hover { background: rgba(200,241,53,0.16); }
+
+  tbody td { padding: 10px 14px; text-align: right; color: var(--text); white-space: nowrap; }
+  tbody td:first-child { text-align: left; font-weight: 600; color: var(--accent); }
+
+  .highlight-dot {
+    display: inline-block; width: 6px; height: 6px;
+    background: var(--accent); border-radius: 50%;
+    margin-right: 8px; vertical-align: middle; position: relative; top: -1px;
+  }
+
+  .neg { color: var(--red) !important; }
+  .pos { color: var(--green) !important; }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 1px solid var(--border); padding: 24px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  footer .note { font-size: 11px; color: var(--text-dim); font-style: italic; }
+  footer .logo-small { font-family: 'DM Serif Display', serif; font-size: 14px; color: var(--text-muted); }
+  footer .logo-small span { color: var(--accent); }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp 0.45s ease both; }
+  .delay-1 { animation-delay: 0.05s; }
+  .delay-2 { animation-delay: 0.1s; }
+  .delay-3 { animation-delay: 0.15s; }
+
+  @media (max-width: 860px) {
+    .scenarios-row { grid-template-columns: 1fr; }
+    .inputs-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 560px) {
+    .inputs-grid { grid-template-columns: 1fr; }
+    .service-toggle { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="logo-mark">
+      <div class="logo-box">H</div>
+      <div class="logo-text">
+        <span class="logo-name">Herb</span>
+        <span class="logo-sub">Agency</span>
+      </div>
+    </div>
+    <span class="header-label">Paid Media Budget Calculator</span>
+  </header>
+
+  <div class="hero fade-up">
+    <div class="hero-tag">CMAAS — Paid Media Tool</div>
+    <h1>Ad Spend<br><em>Scenario Planner</em></h1>
+    <p>Enter your client's key metrics below to model expected returns across multiple spend levels — including management fees.</p>
+  </div>
+
+  <div class="inputs-panel fade-up delay-1">
+    <div class="section-label">01 — Client Parameters</div>
+    <div class="inputs-grid">
+      <div class="input-field">
+        <label>New Customer CPA ($)</label>
+        <div class="input-wrap"><span class="input-prefix">$</span><input type="number" id="cpa" value="45" min="1" step="1"></div>
+      </div>
+      <div class="input-field">
+        <label>New Customer AOV ($)</label>
+        <div class="input-wrap"><span class="input-prefix">$</span><input type="number" id="aov" value="95" min="1" step="1"></div>
+      </div>
+      <div class="input-field">
+        <label>3-Month LTV ($)</label>
+        <div class="input-wrap"><span class="input-prefix">$</span><input type="number" id="ltv3" value="150" min="1" step="1"></div>
+      </div>
+      <div class="input-field">
+        <label>6-Month LTV ($)</label>
+        <div class="input-wrap"><span class="input-prefix">$</span><input type="number" id="ltv6" value="300" min="1" step="1"></div>
+      </div>
+      <div class="input-field">
+        <label>Returning Customer Rate (%)</label>
+        <div class="input-wrap"><span class="input-prefix" style="font-size:14px">%</span><input type="number" id="returnRate" value="35" min="0" max="100" step="1"></div>
+      </div>
+      <div class="input-field">
+        <label>Monthly Ad Spend ($)</label>
+        <div class="input-wrap"><span class="input-prefix">$</span><input type="number" id="spend" value="15000" min="1000" step="500"></div>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top: 28px;">02 — Service Package</div>
+    <div class="service-toggle">
+      <button class="toggle-btn active" id="btn-full" onclick="setService('full')">
+        <div class="t-name">Meta Full Service</div>
+        <div class="t-fee">$5,999.99/mo flat, then 20%/18%/16%/13% tiered</div>
+      </button>
+      <button class="toggle-btn" id="btn-hybrid" onclick="setService('hybrid')">
+        <div class="t-name">Meta Hybrid</div>
+        <div class="t-fee">$4,999.99/mo flat, then 18%/16%/14%/11% tiered</div>
+      </button>
+    </div>
+  </div>
+
+  <div class="scenario-band fade-up delay-2">
+    <div class="band-header">
+      <div class="section-label">03 — Spend Scenarios</div>
+      <div class="spend-highlight" id="band-spend-label">$15,000 / mo</div>
+    </div>
+    <div class="scenarios-row" id="scenarios-row"></div>
+  </div>
+
+  <div class="table-section fade-up delay-3">
+    <div class="table-header-row">
+      <div class="section-label">04 — Full Projection Table</div>
+    </div>
+    <div class="table-wrap">
+      <table id="main-table">
+        <thead>
+          <tr id="table-head-row"></tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <span class="note">Note — Tiered Meta Management % breaks available upon reaching ad spend milestones.</span>
+    <span class="logo-small">Herb <span>Agency</span></span>
+  </footer>
+
+</div>
+
+<script>
+  const FULL_FEE   = 5999.99;
+  const HYBRID_FEE = 4999.99;
+  let service = 'full';
+
+  const TOOLTIPS = {
+    spend:      { label: 'Monthly Ad Spend',     title: 'Monthly Ad Spend',        desc: 'The total media budget allocated to paid ads each month, before fees.' },
+    fee:        { label: 'Mgmt Fee',             title: 'Management Fee',           desc: 'Full Service: $5,999.99 flat up to $29,999 spend, then 20% ($30k-$99k), 18% ($100k-$149k), 16% ($150k-$199k), 13% ($200k+). Hybrid: $4,999.99 flat up to $24,999, then 18%/16%/14%/11%.' },
+    totalCost:  { label: 'Total Cost',           title: 'Total Monthly Cost',       desc: 'Your full monthly investment: Ad Spend + Management Fee combined.' },
+    customers:  { label: 'New Customers',        title: 'Est. New Customers',       desc: 'Projected new customers acquired this month: Ad Spend ÷ CPA.' },
+    revenue:    { label: 'New Customer Revenue', title: 'New Customer Revenue',     desc: 'First-purchase revenue from new customers: New Customers × Average Order Value.' },
+    profit1:    { label: 'First-Month Profit',   title: 'First-Month Profit',       desc: 'Revenue minus Ad Spend and Management Fee in month one. Negative values mean you\'re investing ahead of LTV recovery — which is normal.' },
+    ltv3:       { label: '3-Mo LTV Return',      title: '3-Month LTV Return',       desc: 'Cumulative profit after 3 months: (New Customers × 3-Mo LTV) − Ad Spend − Mgmt Fee.' },
+    ltv6:       { label: '6-Mo LTV Return',      title: '6-Month LTV Return',       desc: 'Cumulative profit after 6 months: (New Customers × 6-Mo LTV) − Ad Spend − Mgmt Fee.' },
+    roas:       { label: 'ROAS',                 title: 'Return on Ad Spend',       desc: 'Revenue ÷ Total Cost (spend + fee). Shows how many dollars of revenue each total dollar invested generates.', accent: true },
+    mer:        { label: 'MER',                  title: 'Media Efficiency Ratio',   desc: 'Revenue ÷ Ad Spend only (excluding the management fee). A top-level read on how hard your media dollars are working. Higher = more efficient.', accent: true },
+    breakeven:  { label: 'Breakeven',            title: 'Breakeven Ad Spend',       desc: 'The exact monthly ad spend at which first-month profit equals $0. Anything above this spend level is growth territory.', accent: true },
+    ltvCac3:    { label: 'LTV:CAC (3Mo)',        title: '3-Month LTV:CAC Ratio',    desc: '3-Month LTV ÷ CPA (your acquisition cost). A ratio above 3× is generally considered healthy and sustainable.', accent: true },
+    ltvCac6:    { label: 'LTV:CAC (6Mo)',        title: '6-Month LTV:CAC Ratio',    desc: '6-Month LTV ÷ CPA. The longer-range view of customer lifetime value vs. acquisition cost.', accent: true },
+    payback:    { label: 'Payback Period',       title: 'Payback Period',           desc: 'How many months until your total investment (ad spend + fee) is fully recovered through cumulative customer LTV. Shorter = better.', accent: true },
+  };
+
+  const COL_ORDER = ['spend','fee','totalCost','customers','revenue','profit1','ltv3','ltv6','roas','mer','breakeven','ltvCac3','ltvCac6','payback'];
+
+  function getMgmtFee(spend) {
+    // Tiered like tax brackets — each rate only applies to spend within that band
+    if (service === 'full') {
+      const t1 = 29999, t2 = 99999, t3 = 149999, t4 = 199999;
+      let fee = 5999.99;
+      if (spend > t1) fee += (Math.min(spend, t2) - t1) * 0.20;
+      if (spend > t2) fee += (Math.min(spend, t3) - t2) * 0.18;
+      if (spend > t3) fee += (Math.min(spend, t4) - t3) * 0.16;
+      if (spend > t4) fee += (spend - t4) * 0.13;
+      return Math.round(fee * 100) / 100;
+    } else {
+      const t1 = 24999, t2 = 99999, t3 = 149999, t4 = 199999;
+      let fee = 4999.99;
+      if (spend > t1) fee += (Math.min(spend, t2) - t1) * 0.18;
+      if (spend > t2) fee += (Math.min(spend, t3) - t2) * 0.16;
+      if (spend > t3) fee += (Math.min(spend, t4) - t3) * 0.14;
+      if (spend > t4) fee += (spend - t4) * 0.11;
+      return Math.round(fee * 100) / 100;
+    }
+  }
+
+  function getInputs() {
+    return {
+      cpa:        parseFloat(document.getElementById('cpa').value)        || 45,
+      aov:        parseFloat(document.getElementById('aov').value)        || 95,
+      ltv3:       parseFloat(document.getElementById('ltv3').value)       || 150,
+      ltv6:       parseFloat(document.getElementById('ltv6').value)       || 300,
+      returnRate: parseFloat(document.getElementById('returnRate').value) / 100 || 0.35,
+      spend:      parseFloat(document.getElementById('spend').value)      || 15000,
+    };
+  }
+
+  function r2(n) { return Math.round(n * 100) / 100; }
+
+  function calc(spend, inputs) {
+    const { cpa, aov, ltv3, ltv6 } = inputs;
+    const fee            = getMgmtFee(spend);
+    const newCustomers   = spend / cpa;
+    const revenue        = r2(newCustomers * aov);
+    const totalCost      = r2(spend + fee);
+    const profit1        = r2(revenue - spend - fee);
+    const ltv3Return     = r2(newCustomers * ltv3 - spend - fee);
+    const ltv6Return     = r2(newCustomers * ltv6 - spend - fee);
+    const roas           = r2(revenue / totalCost);
+    const mer            = r2(revenue / spend);
+    const breakeven      = (aov / cpa) > 1 ? r2(fee / (aov / cpa - 1)) : null;
+    const ltvCac3        = r2(ltv3 / cpa);
+    const ltvCac6        = r2(ltv6 / cpa);
+
+    // Payback: interpolate months until cumulative LTV revenue >= totalCost
+    const rev1 = revenue;
+    const rev3 = r2(newCustomers * ltv3);
+    const rev6 = r2(newCustomers * ltv6);
+    let payback = null;
+    if (rev1 >= totalCost) {
+      payback = r2(totalCost / rev1); // fraction of month 1
+    } else if (rev3 >= totalCost) {
+      payback = r2(1 + ((totalCost - rev1) / (rev3 - rev1)) * 2);
+    } else if (rev6 >= totalCost) {
+      payback = r2(3 + ((totalCost - rev3) / (rev6 - rev3)) * 3);
+    }
+
+    return {
+      spend, fee, totalCost,
+      customers: Math.round(newCustomers),
+      revenue, profit1, ltv3Return, ltv6Return,
+      roas, mer, breakeven, ltvCac3, ltvCac6, payback
+    };
+  }
+
+  // ── Formatting ──
+  function fmt$(n) {
+    const abs = Math.abs(n);
+    const s = abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return n < 0 ? `($${s})` : `$${s}`;
+  }
+  function fmt$k(n) {
+    return n >= 1000 ? '$' + (n/1000).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:1}) + 'k' : fmt$(n);
+  }
+  function fmtX(n)       { return n.toFixed(2) + 'x'; }
+  function fmtPayback(n) {
+    if (n === null) return '>6 mo';
+    if (n < 1) return Math.round(n * 30) + ' days';
+    return n.toFixed(1) + ' mo';
+  }
+
+  // ── Tooltip HTML ──
+  function makeTip(key, labelOverride) {
+    const t = TOOLTIPS[key];
+    const lbl = labelOverride || t.label;
+    return `<div class="tip-wrap">
+      <span class="metric-label">${lbl}</span>
+      <i class="tip-icon">?</i>
+      <div class="tip-bubble"><span class="tip-title">${t.title}</span>${t.desc}</div>
+    </div>`;
+  }
+
+  function makeTipTh(key) {
+    const t = TOOLTIPS[key];
+    return `<div class="tip-wrap">
+      ${t.label}
+      <i class="tip-icon">?</i>
+      <div class="tip-bubble"><span class="tip-title">${t.title}</span>${t.desc}</div>
+    </div>`;
+  }
+
+  // ── Build Table Header (once) ──
+  function buildTableHeader() {
+    const tr = document.getElementById('table-head-row');
+    tr.innerHTML = COL_ORDER.map(key => {
+      const t = TOOLTIPS[key];
+      const accentClass = t.accent ? 'accent-col' : '';
+      return `<th class="${accentClass}">${makeTipTh(key)}</th>`;
+    }).join('');
+  }
+
+  // ── Render Scenario Cards ──
+  function renderScenarios(inputs) {
+    const { spend } = inputs;
+    const step = spend <= 5000 ? 1000 : spend <= 20000 ? 2500 : spend <= 50000 ? 5000 : 10000;
+    const spends = [Math.max(spend - step, 1000), spend, spend + step];
+    document.getElementById('band-spend-label').textContent = '$' + spend.toLocaleString() + ' / mo';
+    const labels = ['Conservative', 'Selected', 'Growth'];
+
+    const html = spends.map((s, i) => {
+      const d = calc(s, inputs);
+      const isCenter = i === 1;
+      const cls = isCenter ? 'center' : 'side';
+      const pc = d.profit1  >= 0 ? 'pos' : 'neg';
+      const p3 = d.ltv3Return >= 0 ? 'pos' : 'neg';
+      const p6 = d.ltv6Return >= 0 ? 'pos' : 'neg';
+      const gv = isCenter ? 'green' : '';
+
+      return `<div class="scenario-card ${cls}">
+        <div class="card-badge">${labels[i]}</div>
+        <div class="card-spend">${fmt$k(s)}</div>
+        <div class="card-sub">monthly ad spend</div>
+        <div class="metric-row">
+          <span class="metric-label">Mgmt Fee</span>
+          <span class="metric-value muted">${fmt$(d.fee)}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Total Monthly Cost</span>
+          <span class="metric-value">${fmt$(d.totalCost)}</span>
+        </div>
+        <div class="card-divider"></div>
+        <div class="metric-row">
+          <span class="metric-label">Est. New Customers</span>
+          <span class="metric-value">${d.customers.toLocaleString()}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">New Customer Revenue</span>
+          <span class="metric-value">${fmt$(d.revenue)}</span>
+        </div>
+        <div class="metric-row">
+          ${makeTip('profit1')}
+          <span class="metric-value ${pc}">${fmt$(d.profit1)}</span>
+        </div>
+        <div class="card-divider"></div>
+        <div class="metric-row">
+          ${makeTip('ltv3')}
+          <span class="metric-value ${p3}">${fmt$(d.ltv3Return)}</span>
+        </div>
+        <div class="metric-row">
+          ${makeTip('ltv6')}
+          <span class="metric-value ${p6}">${fmt$(d.ltv6Return)}</span>
+        </div>
+        <div class="card-divider"></div>
+        <div class="metric-row">
+          ${makeTip('roas')}
+          <span class="metric-value ${gv}">${fmtX(d.roas)}</span>
+        </div>
+        <div class="metric-row">
+          ${makeTip('mer')}
+          <span class="metric-value ${gv}">${fmtX(d.mer)}</span>
+        </div>
+        <div class="metric-row">
+          ${makeTip('breakeven')}
+          <span class="metric-value">${d.breakeven !== null ? fmt$(d.breakeven) : 'N/A'}</span>
+        </div>
+        <div class="metric-row">
+          ${makeTip('ltvCac3')}
+          <span class="metric-value ${gv}">${fmtX(d.ltvCac3)}</span>
+        </div>
+        <div class="metric-row">
+          ${makeTip('ltvCac6')}
+          <span class="metric-value ${gv}">${fmtX(d.ltvCac6)}</span>
+        </div>
+        <div class="metric-row">
+          ${makeTip('payback')}
+          <span class="metric-value">${fmtPayback(d.payback)}</span>
+        </div>
+      </div>`;
+    }).join('');
+
+    document.getElementById('scenarios-row').innerHTML = html;
+  }
+
+  // ── Render Table ──
+  function renderTable(inputs) {
+    const { spend } = inputs;
+    const minSpend = 5000;
+    const maxSpend = 205000;
+    const steps = [];
+    for (let s = minSpend; s <= maxSpend; s += 5000) steps.push(s);
+    if (!steps.includes(spend) && spend >= minSpend && spend <= maxSpend) {
+      steps.push(spend); steps.sort((a, b) => a - b);
+    }
+
+    const rows = steps.map(s => {
+      const d = calc(s, inputs);
+      const isSel = s === spend;
+      const dot   = isSel ? '<span class="highlight-dot"></span>' : '';
+      const rc    = isSel ? 'highlight-row' : '';
+      const pc    = d.profit1    >= 0 ? 'pos' : 'neg';
+      const p3    = d.ltv3Return >= 0 ? 'pos' : 'neg';
+      const p6    = d.ltv6Return >= 0 ? 'pos' : 'neg';
+
+      return `<tr class="${rc}">
+        <td>${dot}${fmt$(s)}</td>
+        <td>${fmt$(d.fee)}</td>
+        <td>${fmt$(d.totalCost)}</td>
+        <td>${d.customers.toLocaleString()}</td>
+        <td>${fmt$(d.revenue)}</td>
+        <td class="${pc}">${fmt$(d.profit1)}</td>
+        <td class="${p3}">${fmt$(d.ltv3Return)}</td>
+        <td class="${p6}">${fmt$(d.ltv6Return)}</td>
+        <td>${fmtX(d.roas)}</td>
+        <td>${fmtX(d.mer)}</td>
+        <td>${d.breakeven !== null ? fmt$(d.breakeven) : '—'}</td>
+        <td>${fmtX(d.ltvCac3)}</td>
+        <td>${fmtX(d.ltvCac6)}</td>
+        <td>${fmtPayback(d.payback)}</td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('table-body').innerHTML = rows;
+  }
+
+  function setService(s) {
+    service = s;
+    document.getElementById('btn-full').classList.toggle('active', s === 'full');
+    document.getElementById('btn-hybrid').classList.toggle('active', s === 'hybrid');
+    update();
+  }
+
+  function update() {
+    const inputs = getInputs();
+    renderScenarios(inputs);
+    renderTable(inputs);
+  }
+
+  ['cpa','aov','ltv3','ltv6','returnRate','spend'].forEach(id => {
+    document.getElementById(id).addEventListener('input', update);
+  });
+
+  buildTableHeader();
+  update();
+
+  // Smart tooltip positioning — edge-aware, anchored to the ? icon
+  document.addEventListener('mouseover', function(e) {
+    const wrap = e.target.closest('.tip-wrap');
+    if (!wrap) return;
+    const bubble = wrap.querySelector('.tip-bubble');
+    if (!bubble) return;
+    const icon = wrap.querySelector('.tip-icon');
+    const r = icon.getBoundingClientRect();
+    const tipW = 220;
+    const margin = 8;
+
+    // Horizontally center on icon, clamped to viewport
+    let left = r.left + r.width / 2 - tipW / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - tipW - margin));
+
+    // Place off-screen to measure height without flicker
+    bubble.style.left = left + 'px';
+    bubble.style.top = '-9999px';
+    bubble.style.opacity = '0';
+    bubble.style.display = 'block';
+    const bubbleH = bubble.offsetHeight;
+
+    // Position directly above the icon with a small gap
+    const top = r.top - bubbleH - 8;
+    bubble.style.top = top + 'px';
+    bubble.style.opacity = '';
+    bubble.classList.add('visible');
+  });
+
+  document.addEventListener('mouseout', function(e) {
+    const wrap = e.target.closest('.tip-wrap');
+    if (!wrap) return;
+    const bubble = wrap.querySelector('.tip-bubble');
+    if (bubble) {
+      bubble.classList.remove('visible');
+      bubble.style.display = '';
+    }
+  });
+</script>
+</body>
+</html>
