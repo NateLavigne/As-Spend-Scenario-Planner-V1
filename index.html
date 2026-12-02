@@ -385,11 +385,11 @@
     <div class="service-toggle">
       <button class="toggle-btn active" id="btn-full" onclick="setService('full')">
         <div class="t-name">Meta Full Service</div>
-        <div class="t-fee">$5,999.99/mo flat, then 20%/18%/16%/13% tiered</div>
+        <div class="t-fee">$6,000/mo or 20% of spend, tiered down to 14%</div>
       </button>
       <button class="toggle-btn" id="btn-hybrid" onclick="setService('hybrid')">
         <div class="t-name">Meta Hybrid</div>
-        <div class="t-fee">$4,999.99/mo flat, then 18%/16%/14%/11% tiered</div>
+        <div class="t-fee">$5,000/mo or 18% of spend, tiered down to 12%</div>
       </button>
     </div>
   </div>
@@ -417,20 +417,29 @@
   </div>
 
   <footer>
-    <span class="note">Note — Tiered Meta Management % breaks available upon reaching ad spend milestones.</span>
+    <span class="note">Note — Management fee is the flat monthly fee or the tiered % of total monthly ad spend (quoted off trailing 30-day spend), whichever is greater. $500K+ is a custom quote; figures at that level are estimates.</span>
     <span class="logo-small">Herb <span>Agency</span></span>
   </footer>
 
 </div>
 
 <script>
-  const FULL_FEE   = 5999.99;
-  const HYBRID_FEE = 4999.99;
+  // Fee = greater of the flat monthly fee or (tier % x total monthly ad spend).
+  // The % is set by the band the full monthly spend falls in (from = lower bound, inclusive).
+  // $500K+ is a custom quote, so it uses the $400K-$500K rate as an estimate.
+  const FEE_TIERS = {
+    full:   { flat: 6000, bands: [
+      { from:  30000, rate: 0.20 }, { from: 100000, rate: 0.18 }, { from: 200000, rate: 0.16 },
+      { from: 300000, rate: 0.15 }, { from: 400000, rate: 0.14 } ] },
+    hybrid: { flat: 5000, bands: [
+      { from:  28000, rate: 0.18 }, { from: 100000, rate: 0.16 }, { from: 200000, rate: 0.14 },
+      { from: 300000, rate: 0.13 }, { from: 400000, rate: 0.12 } ] }
+  };
   let service = 'full';
 
   const TOOLTIPS = {
     spend:      { label: 'Monthly Ad Spend',     title: 'Monthly Ad Spend',        desc: 'The total media budget allocated to paid ads each month, before fees.' },
-    fee:        { label: 'Mgmt Fee',             title: 'Management Fee',           desc: 'Full Service: $5,999.99 flat up to $29,999 spend, then 20% ($30k-$99k), 18% ($100k-$149k), 16% ($150k-$199k), 13% ($200k+). Hybrid: $4,999.99 flat up to $24,999, then 18%/16%/14%/11%.' },
+    fee:        { label: 'Mgmt Fee',             title: 'Management Fee',           desc: 'Greater of the flat fee or the tiered % of total monthly ad spend. Full Service: $6,000 flat up to $30K, then 20% ($30K-$100K), 18% ($100K-$200K), 16% ($200K-$300K), 15% ($300K-$400K), 14% ($400K-$500K), custom at $500K+. Hybrid: $5,000 flat up to $28K, then 18% ($28K-$100K), 16% ($100K-$200K), 14% ($200K-$300K), 13% ($300K-$400K), 12% ($400K-$500K), custom at $500K+.' },
     totalCost:  { label: 'Total Cost',           title: 'Total Monthly Cost',       desc: 'Your full monthly investment: Ad Spend + Management Fee combined.' },
     customers:  { label: 'New Customers',        title: 'Est. New Customers',       desc: 'Projected new customers acquired this month: Ad Spend ÷ CPA.' },
     revenue:    { label: 'New Customer Revenue', title: 'New Customer Revenue',     desc: 'First-purchase revenue from new customers: New Customers × Average Order Value.' },
@@ -448,24 +457,10 @@
   const COL_ORDER = ['spend','fee','totalCost','customers','revenue','profit1','ltv3','ltv6','roas','mer','breakeven','ltvCac3','ltvCac6','payback'];
 
   function getMgmtFee(spend) {
-    // Tiered like tax brackets — each rate only applies to spend within that band
-    if (service === 'full') {
-      const t1 = 29999, t2 = 99999, t3 = 149999, t4 = 199999;
-      let fee = 5999.99;
-      if (spend > t1) fee += (Math.min(spend, t2) - t1) * 0.20;
-      if (spend > t2) fee += (Math.min(spend, t3) - t2) * 0.18;
-      if (spend > t3) fee += (Math.min(spend, t4) - t3) * 0.16;
-      if (spend > t4) fee += (spend - t4) * 0.13;
-      return Math.round(fee * 100) / 100;
-    } else {
-      const t1 = 24999, t2 = 99999, t3 = 149999, t4 = 199999;
-      let fee = 4999.99;
-      if (spend > t1) fee += (Math.min(spend, t2) - t1) * 0.18;
-      if (spend > t2) fee += (Math.min(spend, t3) - t2) * 0.16;
-      if (spend > t3) fee += (Math.min(spend, t4) - t3) * 0.14;
-      if (spend > t4) fee += (spend - t4) * 0.11;
-      return Math.round(fee * 100) / 100;
-    }
+    const t = FEE_TIERS[service];
+    let rate = 0;
+    for (const b of t.bands) { if (spend >= b.from) rate = b.rate; }
+    return Math.round(Math.max(t.flat, spend * rate) * 100) / 100;
   }
 
   function getInputs() {
